@@ -52,8 +52,14 @@ $(BIN): $(BPF_OBJ) go.sum $(shell find . -name '*.go' 2>/dev/null)
 	@mkdir -p bin
 	$(GO) build -o $(BIN) ./cmd/flowmon
 
+# Uretilen eylemi (JSON) NetworkPolicy YAML'ina ceviren arac. eBPF nesnesine
+# bagli degil; BPF arac zinciri olmayan bir makinede de derlenebilir.
+bin/render: $(shell find internal/remedy cmd/render -name '*.go' 2>/dev/null)
+	@mkdir -p bin
+	$(GO) build -o $@ ./cmd/render
+
 .PHONY: build
-build: $(BIN)
+build: $(BIN) bin/render
 
 .PHONY: test
 test:

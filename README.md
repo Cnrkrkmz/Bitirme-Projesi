@@ -142,6 +142,27 @@ Her biri ~50 sn surer. Ctrl-C ile yarida kesilse bile politika geri yuklenir
 ve eBPF programi cekirdekten sokulur. Baslamadan once kume ici ag/DNS'i
 dogrular: DNS calismiyorsa uygulama connect() cagiramaz ve ekran bos kalirdi.
 
+## Faz 2 -- eylem sozlesmesi (internal/remedy)
+
+Uretici (once kural tabanli kod, sonra LLM) YAML yazmaz; kapali bir eylem
+kumesinden birini secip parametrelerini JSON olarak doldurur. YAML'i sablon
+uretir:
+
+```bash
+echo '{"action":"allow_flow","root_cause":"selector_mismatch",
+       "allow":{"namespace":"agentic-sre","target":{"app":"store"},
+                "source":{"app":"api"},"port":19090}}' | ./bin/render
+```
+
+Eylemler: `allow_flow` (tek akisi acan YENI bir politika ekle) ve `no_action`
+(mudahale etme). Mevcut politikalara dokunulmuyor. Bos secici, gecersiz ad,
+uydurma alan ve YAML enjeksiyonu reddediliyor (`internal/remedy/remedy_test.go`).
+
+Uc senaryonun ucunde de uretilen yama, bozuk kumeye eklendiginde netpolicy'ye
+gore uc akisi da aciyor ve API sunucusu (`--dry-run=server`) kabul ediyor.
+Bilinen sinir: port senaryosunda yanlislikla acilmis 18082 acik kaliyor; onu
+kapatmak mevcut kurali duzelten bir eylem gerektiriyor.
+
 ## Gozlem ortami
 
 `manifests/` altinda kalici bir ortam var: `agentic-sre` namespace'inde iki pod
