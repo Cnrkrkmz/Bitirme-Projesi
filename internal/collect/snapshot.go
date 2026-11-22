@@ -103,6 +103,7 @@ type Snapshot struct {
 	Namespaces []Namespace
 	Pods       []Pod
 	Services   []Service
+	Policies   []NetworkPolicy // yalnizca networking.k8s.io/v1
 
 	raw map[string][]byte // dosya adi -> kubectl JSON'u
 }
@@ -249,11 +250,7 @@ func ReadDir(dir string) (*Snapshot, error) {
 }
 
 // PolicyCount, snapshot'taki networking.k8s.io politikalarinin sayisi.
-func (s *Snapshot) PolicyCount() int {
-	var l kList[json.RawMessage]
-	_ = json.Unmarshal(s.raw[FilePolicies], &l)
-	return len(l.Items)
-}
+func (s *Snapshot) PolicyCount() int { return len(s.Policies) }
 
 // --- kubectl JSON'unun bize gereken kismi ---
 
@@ -349,9 +346,10 @@ func (s *Snapshot) parse() error {
 		})
 	}
 
-	var pol kList[json.RawMessage]
-	if err := json.Unmarshal(s.raw[FilePolicies], &pol); err != nil {
+	pol, err := parsePolicies(s.raw[FilePolicies])
+	if err != nil {
 		return fmt.Errorf("%s cozulemedi: %w", FilePolicies, err)
 	}
+	s.Policies = pol
 	return nil
 }

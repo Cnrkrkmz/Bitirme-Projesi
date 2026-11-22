@@ -68,8 +68,13 @@ bin/gate: $(shell find internal/collect internal/gate internal/remedy cmd/gate -
 	@mkdir -p bin
 	$(GO) build -o $@ ./cmd/gate
 
+# Kapali dongu (kuru calistirma): flowmon akisi -> snapshot -> teshis -> yama -> kapi.
+bin/agent: $(shell find internal cmd/agent -name '*.go' -not -path 'internal/probe/*' 2>/dev/null)
+	@mkdir -p bin
+	$(GO) build -o $@ ./cmd/agent
+
 .PHONY: build
-build: $(BIN) bin/render bin/snapshot bin/gate
+build: $(BIN) bin/render bin/snapshot bin/gate bin/agent
 
 .PHONY: test
 test:

@@ -163,6 +163,40 @@ gore uc akisi da aciyor ve API sunucusu (`--dry-run=server`) kabul ediyor.
 Bilinen sinir: port senaryosunda yanlislikla acilmis 18082 acik kaliyor; onu
 kapatmak mevcut kurali duzelten bir eylem gerektiriyor.
 
+## Faz 2 -- kapali dongu, kuru calistirma
+
+```
+flowmon (eBPF)  ->  snapshot (kume -> dizin)  ->  uretici (teshis + eylem)
+                ->  render (sablon -> YAML)   ->  gate (np-guard: once/sonra farki)
+```
+
+```bash
+sudo ./bin/flowmon -failed-only | ./bin/agent          # canli
+./bin/agent -observed out/observed-selector.json        # kayitli olcumden
+```
+
+Ayni akis `-threshold` (2) kez basarisiz olunca vaka acilir; ajan kumenin o
+anki halini doker, teshis koyar, yamayi uretir, kapidan gecirir ve sonucu
+`out/journal/<zaman>-<akis>/` altina yazar (snapshot, `result.json`,
+`patch.yaml`). Kumeye hicbir sey uygulanmaz.
+
+| Parca | Paket / komut | Is |
+|---|---|---|
+| Topla | `internal/collect`, `bin/snapshot` | butun namespace/pod/Service/NetworkPolicy -> dizin; IP -> pod -> np-guard is yuku adi; np-guard'in gormedigi Calico/ANP kurallarini sayar |
+| Teshis + Uret | `internal/generate` (`RuleBased`) | kok neden: `selector_mismatch`, `port_mismatch`, `and_or_confusion`, `missing_rule`, `not_policy`; etiketleri kumenin politikalarinda kullanilan anahtarlardan secer |
+| Dogrula | `internal/gate`, `bin/gate` | 1 zaten acik / 2 acmiyor / 3 baglanti kapatiyor (UPR) / 4 fazlasini aciyor (PMR) / 5 kabul |
+| Zincir | `internal/agent`, `bin/agent` | tetikleme (esik + bekleme), gunluk |
+
+`RuleBased`, Faz 4'teki LLM ureticisiyle ayni `generate.Generator` arayuzunu
+uyguluyor ve degerlendirmedeki Kol A (kural tabanli taban cizgisi).
+
+Canli kumede (uc senaryo sirayla bozulup geri alindi) uc vakanin ucunde de
+teshis dogru, kapi kural 5 ile kabul etti. Saglam kume, izole olmayan hedef
+ve RST (`refused`) icin karar `no_action` (`internal/agent/agent_test.go`).
+
+Sonraki adim: uygula -> eBPF ile akisin acildigini dogrula -> acilmadiysa
+geri al.
+
 ## Gozlem ortami
 
 `manifests/` altinda kalici bir ortam var: `agentic-sre` namespace'inde iki pod
