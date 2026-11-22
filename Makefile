@@ -58,8 +58,18 @@ bin/render: $(shell find internal/remedy cmd/render -name '*.go' 2>/dev/null)
 	@mkdir -p bin
 	$(GO) build -o $@ ./cmd/render
 
+# Topla ve Dogrula adimlari: kumeyi dizine doken arac ve karar kapisi.
+# Ikisi de eBPF'e bagli degil; kapi icin netpolicy PATH'te olmali.
+bin/snapshot: $(shell find internal/collect internal/flow cmd/snapshot -name '*.go' 2>/dev/null)
+	@mkdir -p bin
+	$(GO) build -o $@ ./cmd/snapshot
+
+bin/gate: $(shell find internal/collect internal/gate internal/remedy cmd/gate -name '*.go' 2>/dev/null)
+	@mkdir -p bin
+	$(GO) build -o $@ ./cmd/gate
+
 .PHONY: build
-build: $(BIN) bin/render
+build: $(BIN) bin/render bin/snapshot bin/gate
 
 .PHONY: test
 test:
