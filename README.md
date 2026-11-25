@@ -115,6 +115,15 @@ gorur, Kubernetes ise hicbir sey soylemez, politika geri yuklenir.
 ./demo/3-ve-veya-hatasi.sh    # iki secici ayni ogede (VE)  frontend -> api:18080 kesilir
 ```
 
+Dorduncu demo ayni arizalardan birini ajana yakalatir: ajan kendiliginden
+snapshot alir, teshis koyar, yamayi uretir ve kapidan gecirir. Kuru
+calistirma: yama uygulanmaz, trafik demonun sonunda baseline geri
+yuklenince duzelir.
+
+```bash
+./demo/4-ajan.sh              # selector (varsayilan) | port | and-or
+```
+
 Ikinci bir terminalde cekirdegin HAM olay akisi izlenebilir -- yorumlanmis
 "DROPPED" kararina giden olaylar (connect, SYN dususu ve cekirdegin verdigi
 sebep, yeniden iletim, durum degisikligi), olduklari anda:
