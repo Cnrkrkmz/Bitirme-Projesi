@@ -30,6 +30,8 @@ die()  { printf '%sHATA: %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 WATCHING=0
 cleanup() {
 	[[ $WATCHING -eq 1 ]] && sudo pkill -INT -x flowmon 2>/dev/null
+	# Ajanin uyguladigi politikalar (APPLY=1 demosu) da temizlensin.
+	kubectl delete networkpolicy -n "$NS" -l app.kubernetes.io/managed-by=agentic-sre --ignore-not-found >/dev/null 2>&1
 	kubectl apply -f "$MAN/20-netpol-baseline.yaml" >/dev/null 2>&1
 	wait 2>/dev/null
 }

@@ -12,17 +12,24 @@ package collect
 // zaten nihai karari verdigi icin guvenli.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
+	"strings"
 )
 
 // NetworkPolicy, bir politikanin teshis icin gereken alanlari.
 type NetworkPolicy struct {
-	Namespace   string
-	Name        string
-	PodSelector Selector
-	Ingress     []IngressRule
+	Namespace string
+	Name      string
+	// ResourceVersion, nesne her degistiginde API sunucusunun artirdigi
+	// surum; PolicyFingerprint bununla "politikalar degisti mi" sorusunu sorar.
+	ResourceVersion string
+	PodSelector     Selector
+	Ingress         []IngressRule
 	// AffectsIngress, politika Ingress'i kisitliyorsa true (policyTypes'ta
 	// Ingress var ya da policyTypes bos -- Kubernetes varsayilani).
 	AffectsIngress bool
@@ -121,9 +128,10 @@ func parsePolicies(data []byte) ([]NetworkPolicy, error) {
 	var out []NetworkPolicy
 	for _, it := range l.Items {
 		np := NetworkPolicy{
-			Namespace:   it.Metadata.Namespace,
-			Name:        it.Metadata.Name,
-			PodSelector: *sel(&it.Spec.PodSelector),
+			Namespace:       it.Metadata.Namespace,
+			Name:            it.Metadata.Name,
+			ResourceVersion: it.Metadata.ResourceVersion,
+			PodSelector:     *sel(&it.Spec.PodSelector),
 		}
 		np.AffectsIngress = len(it.Spec.PolicyTypes) == 0
 		for _, t := range it.Spec.PolicyTypes {
@@ -174,4 +182,23 @@ func (s *Snapshot) NamespaceLabels(ns string) map[string]string {
 		}
 	}
 	return nil
+}
+
+// PolicyFingerprint, snapshot'taki politika kumesinin ozeti: her politikanin
+// adi ve surumu, arti np-guard'in gormedigi politikalarin adlari.
+//
+// Uygulamadan hemen once kume yeniden okunur ve bu ozet karsilastirilir
+// (Proje Ozeti §3.5, "precondition recheck"): kapi kararini bir snapshot'a
+// gore verdi; arada biri bir politikayi degistirdiyse o karar artik gecerli
+// degil. Calico/ANP kurallarinin yalnizca adlari izleniyor, iceriklerindeki
+// degisiklik bu ozete yansimaz.
+func (s *Snapshot) PolicyFingerprint() string {
+	parts := make([]string, 0, len(s.Policies)+len(s.Meta.Unmodeled))
+	for _, p := range s.Policies {
+		parts = append(parts, p.Namespace+"/"+p.Name+"@"+p.ResourceVersion)
+	}
+	parts = append(parts, s.Meta.Unmodeled...)
+	sort.Strings(parts)
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
+	return hex.EncodeToString(sum[:8])
 }

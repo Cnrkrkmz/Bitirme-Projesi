@@ -172,7 +172,7 @@ gore uc akisi da aciyor ve API sunucusu (`--dry-run=server`) kabul ediyor.
 Bilinen sinir: port senaryosunda yanlislikla acilmis 18082 acik kaliyor; onu
 kapatmak mevcut kurali duzelten bir eylem gerektiriyor.
 
-## Faz 2 -- kapali dongu, kuru calistirma
+## Faz 2 -- kapali dongu
 
 ```
 flowmon (eBPF)  ->  snapshot (kume -> dizin)  ->  uretici (teshis + eylem)
@@ -180,14 +180,32 @@ flowmon (eBPF)  ->  snapshot (kume -> dizin)  ->  uretici (teshis + eylem)
 ```
 
 ```bash
-sudo ./bin/flowmon -failed-only | ./bin/agent          # canli
-./bin/agent -observed out/observed-selector.json        # kayitli olcumden
+sudo ./bin/flowmon | ./bin/agent -apply                 # kapali dongu: uygular, dogrular, geri alir
+sudo ./bin/flowmon -failed-only | ./bin/agent           # kuru: yalnizca karar verir
+./bin/agent -observed out/observed-selector.json        # kayitli olcumden, kuru
+APPLY=1 ./demo/4-ajan.sh [selector|port|and-or]         # demo
 ```
+
+`-apply` ile kabul edilen yama `kubectl apply` ile uygulanir ve ajan ayni
+akisin eBPF'te yeniden `established` olmasini bekler (`-verify-window`, 20 s).
+Olmazsa yamayi geri alir: ayni adla onceden bir politika yoksa siler, varsa
+`previous.json`'dan geri yukler. Uygulamadan hemen once kume yeniden okunur;
+politikalar degistiyse ya da akis kendiliginden duzeldiyse yama uygulanmaz.
+Bir hedef is yuku icin `-max-failures` (3) basarisiz denemeden sonra ajan o
+is yukune dokunmaz. Kumeye simdilik ajanin kendi kubectl kimligiyle yaziliyor;
+tasarimdaki Operator gelince yazan tek bilesen o olacak.
+
+Canli kumede (2026-12-01): uc senaryonun ucunde yama uygulandi ve akis
+uygulamadan 1-3 s sonra eBPF'te yeniden kuruldu; ilk basarisiz denemeden
+onarima 7-11 s. Bozuk politika yerinde kaliyor, trafik ajanin ekledigi dar
+politikayla akiyor. Ayni akisi np-guard'in goremedigi bir Calico deny kurali
+da kestiginde kapi yamayi kabul etti (uyariyla), akis 20 s icinde gelmedi ve
+ajan yamayi geri aldi.
 
 Ayni akis `-threshold` (2) kez basarisiz olunca vaka acilir; ajan kumenin o
 anki halini doker, teshis koyar, yamayi uretir, kapidan gecirir ve sonucu
 `out/journal/<zaman>-<akis>/` altina yazar (snapshot, `result.json`,
-`patch.yaml`). Kumeye hicbir sey uygulanmaz.
+`patch.yaml`, uygulama modunda `previous.json`).
 
 | Parca | Paket / komut | Is |
 |---|---|---|
@@ -203,8 +221,9 @@ Canli kumede (uc senaryo sirayla bozulup geri alindi) uc vakanin ucunde de
 teshis dogru, kapi kural 5 ile kabul etti. Saglam kume, izole olmayan hedef
 ve RST (`refused`) icin karar `no_action` (`internal/agent/agent_test.go`).
 
-Sonraki adim: uygula -> eBPF ile akisin acildigini dogrula -> acilmadiysa
-geri al.
+Sonraki adimlar: Operator (kumeye yazan tek bilesen), np-guard'in goremedigi
+bir kural ayni akisi hedefliyorsa hic uygulamamak (simdi geri almayla
+yakalaniyor), senaryo katalogu ve metrikler.
 
 ## Gozlem ortami
 

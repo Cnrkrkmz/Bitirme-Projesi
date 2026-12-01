@@ -261,6 +261,7 @@ type kList[T any] struct {
 type objectMeta struct {
 	Name            string            `json:"name"`
 	Namespace       string            `json:"namespace"`
+	ResourceVersion string            `json:"resourceVersion"`
 	Labels          map[string]string `json:"labels"`
 	OwnerReferences []struct {
 		Kind       string `json:"kind"`

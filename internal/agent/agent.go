@@ -2,10 +2,9 @@
 //
 //	vaka -> uretici (teshis + eylem) -> sablon (YAML) -> kapi (karar)
 //
-// Faz 2'nin ilk surumu KURU CALISTIRMA: karar verilir ve yazilir, kumeye
-// hicbir sey uygulanmaz. Uygulama, eBPF ile dogrulama ve geri alma bu
-// paketin sonraki adimi; karar yapisi (Decision) o adimin girdisi olacak
-// sekilde tasarlandi.
+// Process yalnizca karar verir; kumeye hicbir sey yazmaz. Kabul edilen bir
+// yamanin uygulanmasi, eBPF ile dogrulanmasi ve gerekirse geri alinmasi
+// apply.go'daki Applier'in isi (kapali dongunun 6. ve 7. adimlari).
 package agent
 
 import (
@@ -22,7 +21,8 @@ import (
 type Decision string
 
 const (
-	// Apply: kapi yamayi kabul etti; kuru calistirmada uygulanmaz.
+	// Apply: kapi yamayi kabul etti. Kuru calistirmada uygulanmaz; uygulama
+	// modunda Applier uygular ve sonucu Result.Execution'a yazar.
 	Apply Decision = "apply"
 	// NoAction: uretici mudahale etmemeye karar verdi.
 	NoAction Decision = "no_action"
@@ -39,6 +39,11 @@ type Result struct {
 	Patch    string            `json:"patch,omitempty"`
 	Verdict  *gate.Verdict     `json:"verdict,omitempty"`
 	Decision Decision          `json:"decision"`
+	// Execution yalnizca uygulama modunda ve Decision == Apply iken dolu.
+	Execution *Execution `json:"execution,omitempty"`
+	// Skipped, kabul edilen bir yamanin neden uygulanmadigi (on kosul
+	// degisti, akis kendiliginden duzeldi, deneme siniri).
+	Skipped string `json:"skipped,omitempty"`
 }
 
 // Pipeline, uretici ve kapiyi bir arada tutar.
