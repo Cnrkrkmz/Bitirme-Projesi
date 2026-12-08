@@ -6,8 +6,11 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"net/netip"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -161,6 +164,7 @@ func TestScenarios(t *testing.T) {
 		t.Run(sc.name, func(t *testing.T) {
 			r := run(t, policies(sc.override), sc.src, sc.dst, sc.port, 2, 0)
 			logResult(t, r)
+			saveResult(t, sc.name, r)
 			if sc.cause == "" {
 				t.Skip("beklenen teshis henuz tanimli degil: yalnizca ajanin sonucu gosterildi")
 			}
@@ -175,6 +179,31 @@ func TestScenarios(t *testing.T) {
 				t.Errorf("yama tier etiketini kullaniyor:\n%s", r.Patch)
 			}
 		})
+	}
+}
+
+// saveResult: AJAN_SONUC_DIZIN verilmisse ajanin sonucunu cmd/agent'in
+// gunlugu gibi <dizin>/<senaryo>/1/result.json (+ patch.yaml) olarak yazar.
+// cmd/metrics bu dizini cevap anahtariyla olcer (scripts/test.sh metrikler).
+func saveResult(t *testing.T, name string, r Result) {
+	t.Helper()
+	root := os.Getenv("AJAN_SONUC_DIZIN")
+	if root == "" {
+		return
+	}
+	dir := filepath.Join(root, name, "1")
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err == nil {
+		err = os.MkdirAll(dir, 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, "result.json"), append(data, '\n'), 0o644)
+	}
+	if err == nil && r.Patch != "" {
+		err = os.WriteFile(filepath.Join(dir, "patch.yaml"), []byte(r.Patch), 0o644)
+	}
+	if err != nil {
+		t.Fatalf("sonuc yazilamadi: %v", err)
 	}
 }
 
