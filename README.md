@@ -210,7 +210,7 @@ anki halini doker, teshis koyar, yamayi uretir, kapidan gecirir ve sonucu
 | Parca | Paket / komut | Is |
 |---|---|---|
 | Topla | `internal/collect`, `bin/snapshot` | butun namespace/pod/Service/NetworkPolicy -> dizin; IP -> pod -> np-guard is yuku adi; np-guard'in gormedigi Calico/ANP kurallarini sayar |
-| Teshis + Uret | `internal/generate` (`RuleBased`) | kok neden: `selector_mismatch`, `port_mismatch`, `and_or_confusion`, `missing_rule`, `not_policy`; etiketleri kumenin politikalarinda kullanilan anahtarlardan secer |
+| Teshis + Uret | `internal/generate` (`RuleBased`) | kok neden: `selector_mismatch`, `port_mismatch`, `and_or_confusion`, `protocol_mismatch`, `wrong_target`, `missing_rule`, `not_policy`; etiketleri kumenin politikalarinda kullanilan anahtarlardan secer |
 | Dogrula | `internal/gate`, `bin/gate` | 1 zaten acik / 2 acmiyor / 3 baglanti kapatiyor (UPR) / 4 fazlasini aciyor (PMR) / 5 kabul |
 | Zincir | `internal/agent`, `bin/agent` | tetikleme (esik + bekleme), gunluk |
 

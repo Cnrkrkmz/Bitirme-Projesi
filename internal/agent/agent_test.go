@@ -150,14 +150,13 @@ func TestScenarios(t *testing.T) {
 			"allow-api-app": allow("api", `{"namespaceSelector":{"matchLabels":{"name":"monitoring"}},`+
 				`"podSelector":{"matchLabels":{"app":"frontend"}}}`, 18080),
 		}, ipFrontend, ipAPI, 18080, remedy.CauseAndOrConfusion},
-		// Mert'in senaryolari (manifests/34, 35). Beklenen teshis henuz
-		// bos: ajanin ne buldugunu once loglardan goruyoruz.
+		// Mert'in senaryolari (manifests/34, 35).
 		{"protocol", map[string]string{
 			"allow-api-admin": allowProto("api", `{"podSelector":{"matchLabels":{"app":"frontend"}}}`, "UDP", 18081),
-		}, ipFrontend, ipAPI, 18081, ""},
+		}, ipFrontend, ipAPI, 18081, remedy.CauseProtocolMismatch},
 		{"target", map[string]string{
 			"allow-api-admin": allow("store", `{"podSelector":{"matchLabels":{"app":"frontend"}}}`, 18081),
-		}, ipFrontend, ipAPI, 18081, ""},
+		}, ipFrontend, ipAPI, 18081, remedy.CauseWrongTarget},
 	} {
 		t.Run(sc.name, func(t *testing.T) {
 			r := run(t, policies(sc.override), sc.src, sc.dst, sc.port, 2, 0)
