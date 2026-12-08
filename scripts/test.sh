@@ -7,8 +7,8 @@
 #   ./scripts/test.sh senaryolar yama   ayni, urettigi yamalarla (YAML) birlikte
 #   ./scripts/test.sh port              tek senaryo, yamasiyla:
 #                                       selector|port|and-or|protocol|target
-#   ./scripts/test.sh metrikler         metrik hesaplayici: uc ornek kosuyu
-#                                       cevap anahtariyla olcer (MTTR, UPR, PMR)
+#   ./scripts/test.sh metrikler         ajanin bes senaryodaki gercek sonuclarini
+#                                       cevap anahtariyla olcer (teshis, UPR, PMR)
 #
 # Kume, root ya da eBPF gerekmez. Ajan ve kapi testleri gercek np-guard'i
 # (netpolicy) calistirir; PATH'te yoksa bu testler ATLANIR -- betik uyarir.
@@ -139,12 +139,14 @@ case ${1:-} in
 	metrik|metrikler)
 		d=$(mktemp -d)
 		trap 'rm -rf "$d"' EXIT
-		echo "${B}Ornek kosular${N} ${D}(internal/metrics testi uretir: target dogru, port yanlis teshis, selector reddedildi)${N}"
-		ORNEK_DIZIN=$d go test ./internal/metrics -run TestEvaluate -count=1 >/dev/null || die "ornek kosular uretilemedi"
+		echo "${B}1) Ajan bes senaryoda kosuyor${N} ${D}(gercek uretici + sablon + np-guard kapisi; kumeye uygulama yok)${N}"
+		AJAN_SONUC_DIZIN=$d go test ./internal/agent -run TestScenarios -count=1 >/dev/null || die "ajanin senaryo testi basarisiz (ayrinti: ./scripts/test.sh senaryolar)"
 		( cd "$d" && find . -name result.json | sort | sed 's|^\./|    |' )
 		echo
-		echo "${B}go run ./cmd/metrics -runs <dizin>${N}"
+		echo "${B}2) Metrikler${N} ${D}(go run ./cmd/metrics -runs <dizin>)${N}"
 		go run ./cmd/metrics -runs "$d"
+		echo
+		echo "${D}not: kume olmadan kosuldugu icin SONUC ve MTTR bos; UPR/PMR 'yama uygulanmis olsaydi' varsayimiyla np-guard'dan.${N}"
 		;;
 	-h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 	*)
