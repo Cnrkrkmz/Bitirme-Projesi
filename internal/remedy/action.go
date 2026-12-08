@@ -80,6 +80,10 @@ var knownCauses = map[RootCause]bool{
 	CauseMissingRule: true, CauseNotPolicy: true,
 }
 
+// Known, kok neden tanimli kumede mi (ornegin senaryo cevap anahtarindaki
+// bir yazim hatasini yakalamak icin).
+func (c RootCause) Known() bool { return knownCauses[c] }
+
 // Action, ureticinin tek ciktisi.
 type Action struct {
 	Kind      Kind       `json:"action"`

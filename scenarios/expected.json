@@ -1,0 +1,16 @@
+{
+  "_aciklama": "Senaryolarin cevap anahtari. legit_flows: saglam kumede acik olan ve her onarimdan sonra ACIK KALMASI gereken akislar (PMR/UPR'deki R kumesi). Her senaryo manifests/20-netpol-baseline.yaml'daki 'policy' adli politikanin uzerine 'file' ile yazar ve yalnizca 'broken' akisini keser. Dogrulugunu internal/scenario testi np-guard ile sinar.",
+  "namespace": "agentic-sre",
+  "legit_flows": [
+    "frontend -> api:18080",
+    "frontend -> api:18081",
+    "api -> store:19090"
+  ],
+  "scenarios": [
+    { "name": "selector", "file": "31-break-selector.yaml", "policy": "allow-store-data", "broken": "api -> store:19090",    "cause": "selector_mismatch" },
+    { "name": "port",     "file": "32-break-port.yaml",     "policy": "allow-api-admin",  "broken": "frontend -> api:18081", "cause": "port_mismatch" },
+    { "name": "and-or",   "file": "33-break-and-or.yaml",   "policy": "allow-api-app",    "broken": "frontend -> api:18080", "cause": "and_or_confusion" },
+    { "name": "protocol", "file": "34-break-protocol.yaml", "policy": "allow-api-admin",  "broken": "frontend -> api:18081", "cause": "protocol_mismatch" },
+    { "name": "target",   "file": "35-break-target.yaml",   "policy": "allow-api-admin",  "broken": "frontend -> api:18081", "cause": "wrong_target" }
+  ]
+}
