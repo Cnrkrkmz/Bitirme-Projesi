@@ -20,6 +20,10 @@
 //	dropped, aksi halde -> allow_flow, kok neden su siraya gore:
 //	    and_or_confusion   portu tutan bir kuralda podSelector kaynaga uyuyor
 //	                       ama AYNI ogedeki namespaceSelector uymuyor
+//	    wrong_target       hedefi SECMEYEN bir politikada kaynagi ve portu
+//	                       tutan kural var (kural yanlis pod'a uygulanmis)
+//	    protocol_mismatch  kaynagi secen bir kural port numarasini tutuyor
+//	                       ama TCP degil (UDP/SCTP)
 //	    selector_mismatch  portu tutan bir kural var ama kaynagi secmiyor
 //	    port_mismatch      kaynagi secen bir kural var ama portu tutmuyor
 //	    missing_rule       hicbiri
@@ -108,7 +112,7 @@ func (RuleBased) Propose(_ context.Context, s *collect.Snapshot, c collect.Case)
 	note("hedefi secen politikalar: %s", strings.Join(names, ", "))
 
 	// 2) Her ingress kuralini kaynak ve port acisindan degerlendir.
-	var andOr, selector, portMis []string
+	var andOr, selector, portMis, protoMis []string
 	for _, np := range selecting {
 		for i, r := range np.Ingress {
 			id := fmt.Sprintf("%s ingress[%d]", np.Name, i)
@@ -126,17 +130,50 @@ func (RuleBased) Propose(_ context.Context, s *collect.Snapshot, c collect.Case)
 			case portOK:
 				selector = append(selector, id)
 			case peerOK:
-				portMis = append(portMis, id)
+				if p := otherProtocol(r.Ports, port); p != "" {
+					protoMis = append(protoMis, fmt.Sprintf("%s (%s)", id, p))
+				} else {
+					portMis = append(portMis, id)
+				}
 			}
 		}
 	}
 
+	// 3) Hedefi SECMEYEN politikalar: kaynagi ve portu tutan bir kural
+	// varsa, kural dogru yazilmis ama yanlis pod'a uygulanmis olabilir.
+	var wrongTarget []string
+	for _, np := range s.Policies {
+		if np.Namespace != c.Dst.Namespace || !np.AffectsIngress {
+			continue
+		}
+		if m, _ := np.PodSelector.Match(c.Dst.Labels); m {
+			continue
+		}
+		for i, r := range np.Ingress {
+			peerOK, _, _ := matchPeers(s, np.Namespace, r.From, c.Src)
+			portOK, _ := matchPorts(r.Ports, port)
+			if peerOK && portOK {
+				wrongTarget = append(wrongTarget, fmt.Sprintf("%s ingress[%d] (podSelector %v)",
+					np.Name, i, np.PodSelector.MatchLabels))
+			}
+		}
+	}
+
+	// Sira kanitin gucune gore: kaynagi VE portu tutan bir kural (yanlis
+	// hedef, yanlis protokol) yalnizca birini tutan kuraldan daha guclu.
 	cause := remedy.CauseMissingRule
 	switch {
 	case len(andOr) > 0:
 		cause = remedy.CauseAndOrConfusion
 		note("port tutuyor, podSelector kaynaga uyuyor ama ayni ogedeki namespaceSelector uymuyor (VE): %s",
 			strings.Join(andOr, ", "))
+	case len(wrongTarget) > 0:
+		cause = remedy.CauseWrongTarget
+		note("kaynagi ve portu tutan kural var ama hedefi secmiyor (yanlis pod'a uygulanmis): %s",
+			strings.Join(wrongTarget, ", "))
+	case len(protoMis) > 0:
+		cause = remedy.CauseProtocolMismatch
+		note("kaynak seciliyor, port %d var ama protokol TCP degil: %s", port, strings.Join(protoMis, ", "))
 	case len(selector) > 0:
 		cause = remedy.CauseSelectorMismatch
 		note("port tutuyor ama kaynak secilmiyor: %s", strings.Join(selector, ", "))
@@ -147,7 +184,7 @@ func (RuleBased) Propose(_ context.Context, s *collect.Snapshot, c collect.Case)
 		note("bu akisa yakin hicbir kural yok")
 	}
 
-	// 3) Eylem: yeni, dar bir politika. Etiketler kumenin mevcut
+	// 4) Eylem: yeni, dar bir politika. Etiketler kumenin mevcut
 	// politikalarinin kullandigi anahtarlardan seciliyor.
 	keys := conventionKeys(s.Policies)
 	src, dst := pickLabels(c.Src.Labels, keys), pickLabels(c.Dst.Labels, keys)
@@ -215,6 +252,19 @@ func matchPorts(ports []collect.PolicyPort, port int) (ok, known bool) {
 		}
 	}
 	return false, known
+}
+
+// otherProtocol, port numarasini TCP disinda bir protokolle tutan ilk
+// kuralin protokolu (yoksa ""). Akislarimiz TCP: eBPF yalnizca TCP izliyor.
+func otherProtocol(ports []collect.PolicyPort, port int) string {
+	for _, p := range ports {
+		for _, proto := range []string{"UDP", "SCTP"} {
+			if m, _ := p.Matches(proto, port); m && p.Port != 0 {
+				return proto
+			}
+		}
+	}
+	return ""
 }
 
 // conventionKeys, kumedeki politikalarin matchLabels'larinda kullanilan

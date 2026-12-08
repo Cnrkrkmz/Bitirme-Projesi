@@ -68,12 +68,15 @@ const (
 	CauseSelectorMismatch RootCause = "selector_mismatch" // kural yanlis pod'u ariyor
 	CausePortMismatch     RootCause = "port_mismatch"     // dogru pod, yanlis port
 	CauseAndOrConfusion   RootCause = "and_or_confusion"  // iki secici ayni ogede: VE
+	CauseProtocolMismatch RootCause = "protocol_mismatch" // dogru pod ve port, yanlis protokol
+	CauseWrongTarget      RootCause = "wrong_target"      // kural dogru, ama yanlis pod'u koruyor
 	CauseMissingRule      RootCause = "missing_rule"      // akisa izin veren kural hic yok
 	CauseNotPolicy        RootCause = "not_policy"        // sorun ag politikasinda degil
 )
 
 var knownCauses = map[RootCause]bool{
 	CauseSelectorMismatch: true, CausePortMismatch: true, CauseAndOrConfusion: true,
+	CauseProtocolMismatch: true, CauseWrongTarget: true,
 	CauseMissingRule: true, CauseNotPolicy: true,
 }
 
