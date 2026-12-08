@@ -7,6 +7,8 @@
 #   ./scripts/test.sh senaryolar yama   ayni, urettigi yamalarla (YAML) birlikte
 #   ./scripts/test.sh port              tek senaryo, yamasiyla:
 #                                       selector|port|and-or|protocol|target
+#   ./scripts/test.sh metrikler         metrik hesaplayici: uc ornek kosuyu
+#                                       cevap anahtariyla olcer (MTTR, UPR, PMR)
 #
 # Kume, root ya da eBPF gerekmez. Ajan ve kapi testleri gercek np-guard'i
 # (netpolicy) calistirir; PATH'te yoksa bu testler ATLANIR -- betik uyarir.
@@ -134,7 +136,17 @@ case ${1:-} in
 		[[ ${2:-} == yama ]] || YAMA=0
 		scenarios
 		;;
-	-h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+	metrik|metrikler)
+		d=$(mktemp -d)
+		trap 'rm -rf "$d"' EXIT
+		echo "${B}Ornek kosular${N} ${D}(internal/metrics testi uretir: target dogru, port yanlis teshis, selector reddedildi)${N}"
+		ORNEK_DIZIN=$d go test ./internal/metrics -run TestEvaluate -count=1 >/dev/null || die "ornek kosular uretilemedi"
+		( cd "$d" && find . -name result.json | sort | sed 's|^\./|    |' )
+		echo
+		echo "${B}go run ./cmd/metrics -runs <dizin>${N}"
+		go run ./cmd/metrics -runs "$d"
+		;;
+	-h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 	*)
 		[[ " ${SCENARIOS[*]} " == *" $1 "* ]] || die "bilinmeyen senaryo '$1' (${SCENARIOS[*]})"
 		scenarios "$1"
