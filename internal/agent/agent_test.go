@@ -46,8 +46,12 @@ var baseline = map[string]string{
 }
 
 func allow(target, peer string, port int) string {
+	return allowProto(target, peer, "TCP", port)
+}
+
+func allowProto(target, peer, proto string, port int) string {
 	return `{"podSelector":{"matchLabels":{"app":"` + target + `"}},"policyTypes":["Ingress"],` +
-		`"ingress":[{"from":[` + peer + `],"ports":[{"protocol":"TCP","port":` + strconv.Itoa(port) + `}]}]}`
+		`"ingress":[{"from":[` + peer + `],"ports":[{"protocol":"` + proto + `","port":` + strconv.Itoa(port) + `}]}]}`
 }
 
 func policies(override map[string]string, drop ...string) string {
@@ -146,9 +150,21 @@ func TestScenarios(t *testing.T) {
 			"allow-api-app": allow("api", `{"namespaceSelector":{"matchLabels":{"name":"monitoring"}},`+
 				`"podSelector":{"matchLabels":{"app":"frontend"}}}`, 18080),
 		}, ipFrontend, ipAPI, 18080, remedy.CauseAndOrConfusion},
+		// Mert'in senaryolari (manifests/34, 35). Beklenen teshis henuz
+		// bos: ajanin ne buldugunu once loglardan goruyoruz.
+		{"protocol", map[string]string{
+			"allow-api-admin": allowProto("api", `{"podSelector":{"matchLabels":{"app":"frontend"}}}`, "UDP", 18081),
+		}, ipFrontend, ipAPI, 18081, ""},
+		{"target", map[string]string{
+			"allow-api-admin": allow("store", `{"podSelector":{"matchLabels":{"app":"frontend"}}}`, 18081),
+		}, ipFrontend, ipAPI, 18081, ""},
 	} {
 		t.Run(sc.name, func(t *testing.T) {
 			r := run(t, policies(sc.override), sc.src, sc.dst, sc.port, 2, 0)
+			logResult(t, r)
+			if sc.cause == "" {
+				t.Skip("beklenen teshis henuz tanimli degil: yalnizca ajanin sonucu gosterildi")
+			}
 			if r.Decision != Apply {
 				t.Fatalf("karar %s, beklenen apply\nkanit: %v\nkapi: %+v", r.Decision, r.Proposal.Evidence, r.Verdict)
 			}
@@ -160,6 +176,23 @@ func TestScenarios(t *testing.T) {
 				t.Errorf("yama tier etiketini kullaniyor:\n%s", r.Patch)
 			}
 		})
+	}
+}
+
+// logResult, ajanin bu vaka icin URETTIKLERINI basar (go test -v ile
+// gorunur). Basliklar sabit; degerlerin hepsi r'den, yani ajandan geliyor.
+func logResult(t *testing.T, r Result) {
+	t.Helper()
+	t.Logf("karar  : %s", r.Decision)
+	t.Logf("teshis : %s", r.Proposal.Action.RootCause)
+	for _, e := range r.Proposal.Evidence {
+		t.Logf("kanit  : %s", e)
+	}
+	if r.Verdict != nil {
+		t.Logf("kapi   : kural %d -- %s", r.Verdict.Rule, r.Verdict.Reason)
+	}
+	if r.Patch != "" {
+		t.Logf("yama   :\n%s", r.Patch)
 	}
 }
 
