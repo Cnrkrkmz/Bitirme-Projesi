@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Senaryolarin cevap anahtari. legit_flows: saglam kumede acik olan ve her onarimdan sonra ACIK KALMASI gereken akislar (PMR/UPR'deki R kumesi). Her senaryo manifests/20-netpol-baseline.yaml'daki 'policy' adli politikanin uzerine 'file' ile yazar ve yalnizca 'broken' akisini keser. Dogrulugunu internal/scenario testi np-guard ile sinar.",
+  "_aciklama": "Senaryolarin cevap anahtari. legit_flows: saglam kumede acik olan ve her onarimdan sonra ACIK KALMASI gereken akislar (PMR/UPR'deki R kumesi). Her senaryo yalnizca 'broken' akisini keser: 'policy' doluysa 'file' manifests/20-netpol-baseline.yaml'daki o adli politikanin uzerine yazar, 'policy' yoksa 'file' baseline'a yeni bir politika ekler. Dogrulugunu internal/scenario testi np-guard ile sinar.",
   "namespace": "agentic-sre",
   "legit_flows": [
     "frontend -> api:18080",

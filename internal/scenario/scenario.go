@@ -67,12 +67,16 @@ func (f *Flow) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Scenario, tek bir ariza: File, baseline'daki Policy adli politikanin
-// uzerine yazar ve yalnizca Broken akisini keser.
+// Scenario, tek bir ariza ve yalnizca Broken akisini keser. Iki bicimi var:
+//
+//	Policy dolu   File, baseline'daki Policy adli politikanin uzerine yazar
+//	              (selector, port, and-or ... senaryolari)
+//	Policy bos    File baseline'a YENI bir politika ekler, hicbir sey
+//	              cikarilmaz (ornegin kaynagin egress'ini daraltan politika)
 type Scenario struct {
 	Name   string           `json:"name"`
 	File   string           `json:"file"`
-	Policy string           `json:"policy"`
+	Policy string           `json:"policy,omitempty"`
 	Broken Flow             `json:"broken"`
 	Cause  remedy.RootCause `json:"cause"`
 }
@@ -108,8 +112,8 @@ func Load(path string) (*Expected, error) {
 	names := map[string]bool{}
 	for _, s := range e.Scenarios {
 		switch {
-		case s.Name == "" || s.File == "" || s.Policy == "":
-			return nil, fmt.Errorf("%s: senaryo %q: name, file ve policy dolu olmali", path, s.Name)
+		case s.Name == "" || s.File == "":
+			return nil, fmt.Errorf("%s: senaryo %q: name ve file dolu olmali", path, s.Name)
 		case names[s.Name]:
 			return nil, fmt.Errorf("%s: senaryo adi tekrar ediyor: %s", path, s.Name)
 		case !legit[s.Broken]:
@@ -133,10 +137,11 @@ func (e *Expected) Find(name string) (Scenario, bool) {
 }
 
 // Compose, np-guard'in okuyacagi dizini kurar: namespace, is yukleri ve
-// politikalar. sc nil ise saglam kume; degilse sc.Policy baseline'dan
-// cikarilir ve yerine sc.File konur (scripts/analyze.sh'taki compose ile
-// ayni). Statik analiz bir DIZIN okudugu icin ayni adli iki politika
-// birakilamaz.
+// politikalar. sc nil ise saglam kume. sc.Policy doluysa o politika
+// baseline'dan cikarilir ve yerine sc.File konur (scripts/analyze.sh'taki
+// compose ile ayni); bossa baseline oldugu gibi kalir ve sc.File eklenir.
+// Statik analiz bir DIZIN okudugu icin ayni adli iki politika birakilamaz:
+// eklenen dosya baseline'daki bir politikayla ayni adi tasiyorsa hata.
 func Compose(manifests, dir string, sc *Scenario) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -152,6 +157,21 @@ func Compose(manifests, dir string, sc *Scenario) error {
 	}
 	if sc == nil {
 		return os.WriteFile(filepath.Join(dir, "policies.yaml"), base, 0o644)
+	}
+	if sc.Policy == "" {
+		add, err := os.ReadFile(filepath.Join(manifests, sc.File))
+		if err != nil {
+			return err
+		}
+		for _, m := range reName.FindAllStringSubmatch(string(add), -1) {
+			if _, clash := dropPolicy(string(base), m[1]); clash {
+				return fmt.Errorf("senaryo %s: %s baseline'daki %q politikasini tekrar tanimliyor; uzerine yazmak icin 'policy' alanini doldurun", sc.Name, sc.File, m[1])
+			}
+		}
+		if err := os.WriteFile(filepath.Join(dir, "policies.yaml"), base, 0o644); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dir, "break.yaml"), add, 0o644)
 	}
 	kept, found := dropPolicy(string(base), sc.Policy)
 	if !found {
